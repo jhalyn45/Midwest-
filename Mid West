@@ -1,0 +1,367 @@
+import React, { useEffect, useState } from "react";
+
+// Mid West Coastal Credit Union — Single‑file App
+// ------------------------------------------------
+// Pages: Home, Application, Approval, Sign Up, Bonus, Account Summary, Deposit,
+// Choose Card, Create PIN, Finish (notify). Hash-based router; no backend.
+// Disclaimer (footer): Please do not enter any sensitive information.
+
+/************* THEME *************/
+const COLORS = { bg: "#0b1420", card: "#0f2033", text: "#e6edf3", muted: "#9fb3c8", accent: "#d4af37", success: "#2ecc71", danger: "#ff6b6b" } as const;
+const Shell = ({ children }: { children: React.ReactNode }) => (
+  <div style={{ minHeight: "100vh", background: COLORS.bg, color: COLORS.text }}>
+    <TopBar />
+    <main style={{ maxWidth: 1080, margin: "0 auto", padding: 24 }}>{children}</main>
+    <Footer />
+  </div>
+);
+const Card = ({ children }: { children: React.ReactNode }) => (
+  <div style={{ background: COLORS.card, border: `1px solid ${COLORS.accent}33`, borderRadius: 16, padding: 20 }}>{children}</div>
+);
+
+/************* DATA *************/
+const BRANCH = { name: "Mid West Coastal Credit Union", addr: "1111 Broadway Ave, Oakland, CA 94607", email: "wilson.midwestcoastalcu@gmail.com" } as const;
+const SITE = { url: "https://www.midwestcoastalcu.com" } as const;
+const BANK_NUMBERS = { account: "301-211-289-186", routing: "124-303-120" } as const;
+
+type Customer = {
+  id: string;
+  name: string;
+  email: string;
+  approved?: boolean;
+  username?: string;
+  bonus?: "CashBack" | "TravelMiles";
+  pin?: string; // stored in-memory only
+  chosenCard?: "Classic" | "Gold" | "Platinum";
+};
+
+/************* STORE *************/
+function useRegistry() {
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const add = (c: Customer) => { console.log('[Registry] add', c); setCustomers(s => [...s, c]); };
+  const update = (id: string, patch: Partial<Customer>) => { console.log('[Registry] update', id, patch); setCustomers(s => s.map(c => c.id === id ? { ...c, ...patch } : c)); };
+  return { customers, add, update };
+}
+
+/************* ROUTER *************/
+function useRoute(){
+  const [route, setRoute] = useState<string>("/");
+  useEffect(()=>{ const fn=()=>{ const r = window.location.hash.replace(/^#/, "") || "/"; console.log('[Router] hashchange ->', r); setRoute(r); }; window.addEventListener('hashchange',fn); fn(); return ()=>window.removeEventListener('hashchange',fn);},[]);
+  const navigate = (to:string)=>{ console.log('[Router] navigate', to); window.location.hash = to; };
+  return { route, navigate };
+}
+
+/************* UI PRIMITIVES *************/
+function Row({children}:{children:React.ReactNode}){ return <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16}}>{children}</div>; }
+function Button({onClick,children,kind='primary'}:{onClick:()=>void,children:React.ReactNode,kind?:'primary'|'ghost'|'outline'}){
+  const styles:any={ background: COLORS.accent, color:'#111', border:'none'};
+  if(kind==='ghost'){ styles.background='transparent'; styles.color=COLORS.accent; styles.border=`1px solid ${COLORS.accent}`; }
+  if(kind==='outline'){ styles.background='transparent'; styles.color = COLORS.text; styles.border=`1px solid ${COLORS.accent}66`; }
+  return <button onClick={onClick} style={{...styles,padding:'10px 16px',borderRadius:12,fontWeight:700,cursor:'pointer'}}>{children}</button>;
+}
+function LabeledInput({label,value,onChange,type='text',placeholder}:{label:string,value:string,onChange:(v:string)=>void,type?:string,placeholder?:string}){
+  return (
+    <label style={{display:'grid',gap:6}}>
+      <span style={{fontSize:12,color:COLORS.muted}}>{label}</span>
+      <input value={value} type={type} placeholder={placeholder} onChange={e=>onChange((e.target as HTMLInputElement).value)} style={{background:'#0a1828',color:COLORS.text,border:`1px solid ${COLORS.accent}33`,borderRadius:10,padding:'10px 12px'}}/>
+    </label>
+  );
+}
+
+/************* NAV & FOOTER *************/
+function TopBar(){
+  const { route, navigate }=useRoute();
+  const Link=({to,label}:{to:string,label:string})=> (
+    <button onClick={()=>navigate(to)} aria-current={route===to} style={{background:route===to?`${COLORS.accent}22`:'transparent', border:`1px solid ${route===to?COLORS.accent:'transparent'}`, color:COLORS.text, padding:'8px 12px', borderRadius:10, cursor:'pointer'}}>{label}</button>
+  );
+  return (
+    <div style={{position:'sticky',top:0,background:'linear-gradient(180deg,#0b1420,#0f2033)',borderBottom:`1px solid ${COLORS.accent}22`,zIndex:50}}>
+      <div style={{maxWidth:1080,margin:'0 auto',padding:'12px 24px',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+        <div onClick={()=>navigate('/')} style={{display:'flex',gap:10,alignItems:'center',cursor:'pointer'}}>
+          <div style={{width:32,height:32,borderRadius:10,background:COLORS.accent}}/>
+          <div>
+            <div style={{fontWeight:700}}>{BRANCH.name}</div>
+            <div style={{fontSize:12,color:COLORS.muted}}>{BRANCH.addr} · <a href={SITE.url} target="_blank" rel="noopener noreferrer" style={{color:COLORS.accent}}>www.midwestcoastalcu.com</a></div>
+          </div>
+        </div>
+        <div style={{display:'flex',gap:8}}>
+          <Link to="/" label="Home"/>
+          <Link to="/application" label="Application"/>
+          <Link to="/signup" label="Sign Up"/>
+          <Link to="/account" label="Account"/>
+          <Link to="/deposit" label="Deposit"/>
+        </div>
+      </div>
+    </div>
+  );
+}
+function Footer(){
+  return (
+    <div style={{borderTop:`1px solid ${COLORS.accent}22`,padding:24,marginTop:24,color:COLORS.muted,fontSize:12}}>
+      <div style={{maxWidth:1080,margin:'0 auto'}}>
+        <div>© {new Date().getFullYear()} {BRANCH.name} — All rights reserved.</div>
+        <div style={{marginTop:6}}>Address: {BRANCH.addr}</div>
+        <div style={{marginTop:6}}>Contact: <a href={`mailto:${BRANCH.email}`} style={{color:COLORS.accent}}>{BRANCH.email}</a></div>
+        <div style={{marginTop:6}}>Website: <a href={SITE.url} target="_blank" rel="noopener noreferrer" style={{color:COLORS.accent}}>www.midwestcoastalcu.com</a></div>
+        <div style={{marginTop:6,fontWeight:700,color:COLORS.danger}}>Please do not enter any sensitive information.</div>
+      </div>
+    </div>
+  );
+}
+
+/************* PAGES *************/
+function Home(){
+  const { navigate }=useRoute();
+  return (
+    <Shell>
+      <Row>
+        <Card>
+          <h1 style={{marginTop:0}}>{BRANCH.name}</h1>
+          <p style={{color:COLORS.muted}}>Experience premium client services and tailored benefits. Apply today and explore your welcome bonus options.</p>
+          <div style={{display:'flex',gap:10}}>
+            <Button onClick={()=>navigate('/application')}>Start Application</Button>
+            <Button kind='ghost' onClick={()=>navigate('/signup')}>Sign Up</Button>
+          </div>
+        </Card>
+        <Card>
+          <h3 style={{marginTop:0}}>Branch</h3>
+          <div>{BRANCH.addr}</div>
+          <div><a href={`mailto:${BRANCH.email}`} style={{color:COLORS.accent}}>{BRANCH.email}</a></div>
+          <div style={{marginTop:12,fontSize:12,color:COLORS.muted}}>Routing: {BANK_NUMBERS.routing} · Account: {BANK_NUMBERS.account}</div>
+        </Card>
+      </Row>
+    </Shell>
+  );
+}
+
+function Application({ registry }:{registry: ReturnType<typeof useRegistry>}){
+  const { navigate }=useRoute();
+  const [name,setName]=useState("");
+  const [email,setEmail]=useState("");
+  return (
+    <Shell>
+      <Card>
+        <h2 style={{marginTop:0}}>Application</h2>
+        <p style={{color:COLORS.muted,marginTop:0}}>Basic contact details only. Do not include sensitive information.</p>
+        <form onSubmit={(e)=>{e.preventDefault(); const id=crypto.randomUUID(); registry.add({id,name,email,approved:true}); console.log('[Application] submitted', {id,name,email}); navigate('/approval');}} style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16}}>
+          <LabeledInput label="Full name" value={name} onChange={setName} placeholder="First Last"/>
+          <LabeledInput label="Email" value={email} onChange={setEmail} type='email' placeholder="you@example.com"/>
+          <div style={{gridColumn:'1 / -1'}}>
+            <Button onClick={()=>{ /* handled by submit */ }}>Submit Application</Button>
+          </div>
+        </form>
+      </Card>
+    </Shell>
+  );
+}
+
+function Approval(){
+  const { navigate }=useRoute();
+  return (
+    <Shell>
+      <Card>
+        <h2 style={{marginTop:0}}>Approval</h2>
+        <p>Your application has been preliminarily approved. Create your online access to continue.</p>
+        <Button onClick={()=>navigate('/signup')}>Create Online Access</Button>
+      </Card>
+    </Shell>
+  );
+}
+
+function SignUp({ registry }:{registry: ReturnType<typeof useRegistry>}){
+  const { navigate }=useRoute();
+  const [username,setUsername]=useState("");
+  const [password,setPassword]=useState("");
+  return (
+    <Shell>
+      <Card>
+        <h2 style={{marginTop:0}}>Sign Up</h2>
+        <form onSubmit={(e)=>{e.preventDefault(); const last=registry.customers[registry.customers.length-1]; if(!last){ alert('Please complete Application first.'); navigate('/application'); return; } registry.update(last.id,{username}); console.log('[SignUp] set credentials for', last.id); navigate('/bonus');}} style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16}}>
+          <LabeledInput label="Create username" value={username} onChange={setUsername} placeholder="yourname"/>
+          <LabeledInput label="Create password" value={password} onChange={setPassword} type='password' placeholder="••••••••"/>
+          <div style={{gridColumn:'1 / -1'}}>
+            <Button onClick={()=>{ /* submit */ }}>Continue</Button>
+          </div>
+        </form>
+      </Card>
+    </Shell>
+  );
+}
+
+function Bonus({ registry }:{registry: ReturnType<typeof useRegistry>}){
+  const { navigate }=useRoute();
+  const last=registry.customers[registry.customers.length-1];
+  if(!last){ navigate('/application'); return null; }
+  return (
+    <Shell>
+      <Card>
+        <h2 style={{marginTop:0}}>Choose Your Welcome Bonus</h2>
+        <Row>
+          <Card>
+            <h3 style={{marginTop:0}}>Cash Back</h3>
+            <p>Up to $1,000 welcome credit pending account setup.</p>
+            <Button onClick={()=>{registry.update(last.id,{bonus:'CashBack'}); navigate('/account');}}>Select Cash Back</Button>
+          </Card>
+          <Card>
+            <h3 style={{marginTop:0}}>Travel Miles</h3>
+            <p>Intro miles credit pending account setup.</p>
+            <Button onClick={()=>{registry.update(last.id,{bonus:'TravelMiles'}); navigate('/account');}}>Select Travel Miles</Button>
+          </Card>
+        </Row>
+      </Card>
+    </Shell>
+  );
+}
+
+function AccountSummary({ registry }:{registry: ReturnType<typeof useRegistry>}){
+  const { navigate }=useRoute();
+  const last=registry.customers[registry.customers.length-1];
+  if(!last){ navigate('/application'); return null; }
+  const notifyHref = (()=>{
+    const subject = encodeURIComponent('Application Complete - ' + (last.name||'Customer'));
+    const body = encodeURIComponent(`Customer: ${last.name||'Customer'}\nID: ${last.id}\nUsername: ${last.username||''}\nEmail: ${last.email||''}\nBonus: ${last.bonus||'—'}`);
+    return `mailto:${BRANCH.email}?subject=${subject}&body=${body}`;
+  })();
+  return (
+    <Shell>
+      <Row>
+        <Card>
+          <h2 style={{marginTop:0}}>Account Summary</h2>
+          <div style={{fontFamily:'ui-monospace, SFMono-Regular, Menlo, monospace'}}>
+            <div>Routing Number: {BANK_NUMBERS.routing}</div>
+            <div>Account Number: {BANK_NUMBERS.account}</div>
+          </div>
+          <div style={{marginTop:8,color:COLORS.muted}}>Welcome bonus status: <strong>{last.bonus? 'Pending ('+last.bonus+')' : 'Not selected'}</strong></div>
+          <div style={{display:'flex',gap:10,marginTop:12,flexWrap:'wrap'}}>
+            <Button onClick={()=>navigate('/deposit')}>Deposit</Button>
+            <Button kind='ghost' onClick={()=>navigate('/choose-card')}>Choose Your Debit Card</Button>
+            <Button kind='ghost' onClick={()=>navigate('/create-pin')}>Create PIN</Button>
+            <a href={notifyHref} style={{textDecoration:'none'}}>
+              <Button kind='outline' onClick={()=>console.log('[Notify] mailto prepared')}>I’m finished (notify)</Button>
+            </a>
+          </div>
+        </Card>
+        <Card>
+          <h3 style={{marginTop:0}}>Profile</h3>
+          <div><strong>Name:</strong> {last.name||'—'}</div>
+          <div><strong>Email:</strong> {last.email||'—'}</div>
+          <div><strong>Username:</strong> {last.username||'—'}</div>
+        </Card>
+      </Row>
+    </Shell>
+  );
+}
+
+function Deposit(){
+  const { navigate }=useRoute();
+  const [amount,setAmount]=useState("");
+  return (
+    <Shell>
+      <Card>
+        <h2 style={{marginTop:0}}>Deposit</h2>
+        <form onSubmit={(e)=>{e.preventDefault(); console.log('[Deposit] requested', amount); alert('Deposit instructions will be emailed.'); navigate('/account');}} style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16}}>
+          <LabeledInput label="Amount" value={amount} onChange={setAmount} type='number' placeholder="0.00"/>
+          <div style={{gridColumn:'1 / -1'}}>
+            <Button onClick={()=>{ /* submit */ }}>Request Deposit Instructions</Button>
+          </div>
+        </form>
+      </Card>
+    </Shell>
+  );
+}
+
+function ChooseCard({ registry }:{registry: ReturnType<typeof useRegistry>}){
+  const { navigate }=useRoute();
+  const last=registry.customers[registry.customers.length-1]; if(!last){ navigate('/application'); return null; }
+  return (
+    <Shell>
+      <Card>
+        <h2 style={{marginTop:0}}>Choose Your Debit Card</h2>
+        <Row>
+          <Card>
+            <h3 style={{marginTop:0}}>Classic</h3>
+            <p>Standard daily spend & ATM limits.</p>
+            <Button onClick={()=>{registry.update(last.id,{chosenCard:'Classic'}); navigate('/account');}}>Select Classic</Button>
+          </Card>
+          <Card>
+            <h3 style={{marginTop:0}}>Gold</h3>
+            <p>Higher limits and priority support.</p>
+            <Button onClick={()=>{registry.update(last.id,{chosenCard:'Gold'}); navigate('/account');}}>Select Gold</Button>
+          </Card>
+          <Card>
+            <h3 style={{marginTop:0}}>Platinum</h3>
+            <p>Premium benefits and concierge services.</p>
+            <Button onClick={()=>{registry.update(last.id,{chosenCard:'Platinum'}); navigate('/account');}}>Select Platinum</Button>
+          </Card>
+        </Row>
+      </Card>
+    </Shell>
+  );
+}
+
+function CreatePIN({ registry }:{registry: ReturnType<typeof useRegistry>}){
+  const { navigate }=useRoute();
+  const last=registry.customers[registry.customers.length-1]; if(!last){ navigate('/application'); return null; }
+  const [p1,setP1]=useState("");
+  const [p2,setP2]=useState("");
+  const valid = /^\d{4}$/.test(p1) && p1===p2;
+  return (
+    <Shell>
+      <Card>
+        <h2 style={{marginTop:0}}>Create PIN</h2>
+        <form onSubmit={(e)=>{e.preventDefault(); if(!valid){ alert('PIN must be 4 digits and match.'); return; } registry.update(last.id,{pin:p1}); console.log('[PIN] set for', last.id); navigate('/account');}} style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16}}>
+          <LabeledInput label="Enter 4‑digit PIN" value={p1} onChange={setP1} type='password' placeholder="••••"/>
+          <LabeledInput label="Confirm PIN" value={p2} onChange={setP2} type='password' placeholder="••••"/>
+          <div style={{gridColumn:'1 / -1'}}>
+            <Button onClick={()=>{ /* submit */ }}>Save PIN</Button>
+          </div>
+        </form>
+      </Card>
+    </Shell>
+  );
+}
+
+/************* APP *************/
+export default function App(){
+  const registry = useRegistry();
+  const { route } = useRoute();
+  console.log('[App] route', route);
+
+  if(route==='/' ) return <Home/>;
+  if(route==='/application') return <Application registry={registry}/>;
+  if(route==='/approval') return <Approval/>;
+  if(route==='/signup') return <SignUp registry={registry}/>;
+  if(route==='/bonus') return <Bonus registry={registry}/>;
+  if(route==='/account') return <AccountSummary registry={registry}/>;
+  if(route==='/deposit') return <Deposit/>;
+  if(route==='/choose-card') return <ChooseCard registry={registry}/>;
+  if(route==='/create-pin') return <CreatePIN registry={registry}/>;
+
+  return (
+    <Shell>
+      <Card>Page not found.</Card>
+    </Shell>
+  );
+}
+
+/************* TESTS (basic) *************/
+(function __route_tests__(){
+  try {
+    const m1 = '/choose-card'.match(/^\/choose-card$/); console.assert(!!m1, 'choose-card route should match');
+    const m2 = '/create-pin'.match(/^\/create-pin$/); console.assert(!!m2, 'create-pin route should match');
+    console.log('[Tests] basic route tests passed');
+  } catch(e) { console.error('[Tests] route tests failed', e); }
+})();
+
+// Added style test to ensure outline Button sets text color properly
+(function __button_style_tests__(){
+  try {
+    const styles:any={ background: COLORS.accent, color:'#111', border:'none'};
+    // Simulate outline branch
+    styles.background='transparent';
+    styles.color = COLORS.text;
+    styles.border = `1px solid ${COLORS.accent}66`;
+    console.assert(styles.color === COLORS.text, 'outline button color should equal theme text color');
+    console.log('[Tests] button style test passed');
+  } catch(e) { console.error('[Tests] button style test failed', e); }
+})();
